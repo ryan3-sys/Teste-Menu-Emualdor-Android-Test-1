@@ -1,0 +1,25 @@
+name: Compilar PKG
+on: [push, workflow_dispatch]
+jobs:
+  pkg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        run: |
+          git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain oo
+          cp -r oo/samples/hello_world work
+          cd work
+          SRC=$(dirname "$(find . -name '*.cpp' | head -n 1)")
+          rm "$SRC"/*.cpp
+          cp ../main.cpp "$SRC"/
+          sed -i 's/^TITLE *:=.*/TITLE := Android Menu/' Makefile
+          sed -i 's/^TITLE_ID *:=.*/TITLE_ID := AMNU00001/' Makefile
+          sed -i 's/^CONTENT_ID *:=.*/CONTENT_ID := IV0000-AMNU00001_00-ANDROIDMENU00000/' Makefile
+          sed -i 's/^LIBS *:=.*/& -lSceVideoOut/' Makefile
+          docker run --rm -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 -v "$PWD":/w -w /w openorbisofficial/toolchain:latest make
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-menu-pkg
+          path: work/**/*.pkg
+          if-no-files-found: error
